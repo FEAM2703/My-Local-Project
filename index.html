@@ -52,6 +52,15 @@
     input[type="number"], input[type="time"] { background: var(--bg); border: 1px solid var(--card-light); color: var(--text); padding: 10px; border-radius: 10px; font-size: 0.9rem; width: 100%; }
     label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
     .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; margin-bottom: 14px; }
+    .tab-btn { background: transparent; color: var(--muted); padding: 10px; }
+    .tab-btn.active { background: var(--card-light); color: var(--text); }
+    .rate-change { font-size: 0.9rem; font-weight: 600; margin-top: 4px; line-height: 1.4; }
+    .up { color: #f87171; }
+    .down { color: var(--accent); }
+    .flat { color: var(--muted); }
+    .hist-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--card-light); font-size: 0.85rem; }
+    .hist-row:last-child { border-bottom: none; }
   </style>
 </head>
 <body>
@@ -61,6 +70,12 @@
     <span class="badge">7% APR • Friday Payout</span>
   </header>
 
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="btn-savings" onclick="switchTab('savings')">💰 Savings</button>
+    <button type="button" class="tab-btn" id="btn-rate" onclick="switchTab('rate')">💱 Exchange Rate</button>
+  </div>
+
+  <div id="tab-savings">
   <div class="card">
     <div class="balance-label">Total Tracked Savings</div>
     <div class="balance-php" id="totalPhp">₱0.00</div>
@@ -120,6 +135,28 @@
     <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
     <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
   </div>
+  </div>
+
+  <div id="tab-rate" hidden>
+    <div class="card">
+      <div class="balance-label">US Dollar → Philippine Peso</div>
+      <div class="balance-php" id="rateMain">₱0.00</div>
+      <div class="rate-change" id="rateChange">—</div>
+      <div class="stats-grid">
+        <div class="stat-box"><span>$1 is worth</span><strong id="usdToPhp">₱0.00</strong></div>
+        <div class="stat-box"><span>₱1 is worth</span><strong id="phpToUsd">$0.0000</strong></div>
+      </div>
+      <p class="hint" id="savingsImpact"></p>
+      <button type="button" class="btn-secondary" style="width:100%; margin-top:12px;" onclick="updateFxRate(true)">↻ Refresh Rate</button>
+      <p class="hint" id="rateUpdated"></p>
+    </div>
+
+    <div class="card">
+      <strong style="font-size: 0.95rem;">📈 Recent Rates</strong>
+      <div id="rateHistory" style="margin-top: 8px;"></div>
+      <p class="hint">▲ red = dollar got stronger (your pesos are worth fewer dollars). ▼ green = peso got stronger. A new entry is saved each day you open the app.</p>
+    </div>
+  </div>
 
   <script>
     const manifest = {
@@ -141,7 +178,93 @@
     manifestLink.href = URL.createObjectURL(manifestBlob);
     document.head.appendChild(manifestLink);
 
-    const FX_RATE = 64.52;
+    function loadFx() {
+      try {
+        const d = JSON.parse(localStorage.getItem('oneSaveFxData'));
+        if (d && d.rate) return d;
+      } catch (e) {}
+      return { rate: 64.52, updated: null, history: [] };
+    }
+    let fxData = loadFx();
+    let FX_RATE = fxData.rate;
+
+    async function updateFxRate(manual) {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const data = await res.json();
+        if (data.result !== 'success' || !data.rates.PHP) throw new Error('Bad response');
+        const rate = data.rates.PHP;
+        const day = formatDateKey(new Date());
+        const last = fxData.history[fxData.history.length - 1];
+        if (last && last.date === day) last.rate = rate;
+        else fxData.history.push({ date: day, rate });
+        fxData.history = fxData.history.slice(-30);
+        fxData.rate = rate;
+        fxData.updated = data.time_last_update_utc || new Date().toUTCString();
+        localStorage.setItem('oneSaveFxData', JSON.stringify(fxData));
+        FX_RATE = rate;
+        renderAll();
+      } catch (e) {
+        if (manual) alert("Couldn't reach the rate service. Showing your last saved rate.");
+      }
+    }
+
+    function switchTab(name) {
+      ['savings', 'rate'].forEach(t => {
+        document.getElementById('tab-' + t).hidden = t !== name;
+        document.getElementById('btn-' + t).classList.toggle('active', t === name);
+      });
+    }
+
+    function renderRate() {
+      const h = fxData.history;
+      const prev = h.length >= 2 ? h[h.length - 2] : null;
+      document.getElementById('rateMain').textContent = `₱${FX_RATE.toFixed(2)}`;
+      document.getElementById('usdToPhp').textContent = `₱${FX_RATE.toFixed(2)}`;
+      document.getElementById('phpToUsd').textContent = `$${(1 / FX_RATE).toFixed(4)}`;
+
+      const changeEl = document.getElementById('rateChange');
+      const impactEl = document.getElementById('savingsImpact');
+      if (!prev) {
+        changeEl.className = 'rate-change flat';
+        changeEl.textContent = 'No earlier rate saved yet. Open the app again tomorrow to see the change.';
+        impactEl.textContent = '';
+      } else {
+        const diff = FX_RATE - prev.rate;
+        const pct = (diff / prev.rate) * 100;
+        if (Math.abs(diff) < 0.005) {
+          changeEl.className = 'rate-change flat';
+          changeEl.textContent = `No change since ${prev.date}`;
+        } else if (diff > 0) {
+          changeEl.className = 'rate-change up';
+          changeEl.textContent = `▲ +₱${diff.toFixed(2)} (+${pct.toFixed(2)}%) since ${prev.date}. Dollar got stronger, peso weaker.`;
+        } else {
+          changeEl.className = 'rate-change down';
+          changeEl.textContent = `▼ −₱${Math.abs(diff).toFixed(2)} (${pct.toFixed(2)}%) since ${prev.date}. Peso got stronger, dollar weaker.`;
+        }
+        const { totalPhp } = getTotals();
+        impactEl.textContent = totalPhp > 0
+          ? `Your ₱${totalPhp.toFixed(2)} is worth $${(totalPhp / FX_RATE).toFixed(2)} now (was $${(totalPhp / prev.rate).toFixed(2)}).`
+          : '';
+      }
+
+      document.getElementById('rateUpdated').textContent = fxData.updated
+        ? `Rate last updated: ${new Date(fxData.updated).toLocaleString()}`
+        : 'Using the default rate. Tap Refresh Rate to get the latest.';
+
+      const list = document.getElementById('rateHistory');
+      if (!h.length) {
+        list.innerHTML = '<p class="hint">No rates saved yet.</p>';
+        return;
+      }
+      list.innerHTML = h.map((entry, i) => {
+        const before = h[i - 1];
+        let mark = '<span class="flat">•</span>';
+        if (before && entry.rate - before.rate > 0.005) mark = '<span class="up">▲</span>';
+        else if (before && before.rate - entry.rate > 0.005) mark = '<span class="down">▼</span>';
+        return `<div class="hist-row"><span>${entry.date}</span><span>₱${entry.rate.toFixed(2)} ${mark}</span></div>`;
+      }).reverse().join('');
+    }
     const APR = 0.07;
     let state = JSON.parse(localStorage.getItem('oneSaveState')) || {
       checkedDays: {},
@@ -217,7 +340,8 @@
       document.getElementById('reminderTime').value = state.reminderTime;
       const { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd } = getTotals();
       document.getElementById('totalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE}/$1)`;
+      document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE.toFixed(2)}/$1)`;
+      renderRate();
       document.getElementById('fridayEst').textContent = `₱${weeklyInterestPhp.toFixed(2)} ($${weeklyInterestUsd.toFixed(2)})`;
       document.getElementById('interestEarned').textContent = `₱${state.interestPhp.toFixed(2)}`;
       renderCalendar();
@@ -349,6 +473,7 @@
     }, 30000);
 
     renderAll();
+    updateFxRate();
   </script>
 </body>
 </html>
