@@ -37,6 +37,7 @@
     .btn-secondary { background: var(--card-light); color: var(--text); }
     .btn-preset { background: var(--bg); color: var(--accent); border: 1px solid var(--card-light); padding: 8px; font-size: 0.8rem; }
     .btn-gold { background: rgba(245, 158, 11, 0.18); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.35); width: 100%; margin-top: 10px; }
+    .btn-danger { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
     .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .calendar-header button { padding: 6px 12px; background: var(--card-light); color: var(--text); font-size: 0.85rem; }
     .weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
@@ -137,6 +138,15 @@
     </div>
     <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
     <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
+  </div>
+
+  <div class="card">
+    <strong style="font-size: 0.95rem;">🧹 Fix Mistakes / Reset</strong>
+    <div class="btn-row">
+      <button type="button" class="btn-secondary" onclick="undoToday()">↩ Undo Today's Log</button>
+      <button type="button" class="btn-danger" onclick="resetApp()">🗑 Reset Everything</button>
+    </div>
+    <p class="hint">Undo Today removes only today's check-off. Reset Everything clears all logged days, interest, and settings.</p>
   </div>
   </div>
 
@@ -318,6 +328,34 @@
       } else {
         alert("Today is already checked off!");
       }
+    }
+
+    // Remove only today's log (for accidental check-offs)
+    function undoToday() {
+      const todayKey = formatDateKey(new Date());
+      if (!state.checkedDays[todayKey]) {
+        showToast("Nothing logged today to undo.");
+        return;
+      }
+      if (!confirm(`Remove today's ₱${state.checkedDays[todayKey]} log?`)) return;
+      delete state.checkedDays[todayKey];
+      saveState();
+      showToast("Today's log removed.");
+    }
+
+    // Wipe all savings data and settings (exchange rate history is kept)
+    function resetApp() {
+      if (!confirm("Reset everything? This deletes all logged days, interest earned, and settings. This cannot be undone.")) return;
+      state = {
+        checkedDays: {},
+        interestPhp: 0,
+        dailyAmount: 20,
+        reminderTime: "18:00",
+        lastNotifiedDate: "",
+        lastInterestFriday: formatDateKey(fridayOnOrBefore(new Date()))
+      };
+      saveState();
+      showToast("App has been reset.");
     }
 
     function getTotals() {
