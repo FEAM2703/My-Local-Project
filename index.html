@@ -22,7 +22,6 @@
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
     h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
     .badge { background: rgba(16, 185, 129, 0.15); color: var(--accent); font-size: 0.75rem; padding: 4px 8px; border-radius: 999px; font-weight: 600; }
-    .toast { background: rgba(16, 185, 129, 0.2); border: 1px solid var(--accent); color: var(--text); padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; font-size: 0.85rem; display: none; }
     .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
     .balance-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .balance-php { font-size: 2.1rem; font-weight: 800; color: var(--text); margin: 4px 0; }
@@ -31,14 +30,13 @@
     .stat-box span { display: block; font-size: 0.75rem; color: var(--muted); }
     .stat-box strong { font-size: 1rem; color: var(--gold); }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-    .preset-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     button { border: none; border-radius: 12px; padding: 12px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: transform 0.1s; }
     button:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #052e16; }
     .btn-secondary { background: var(--card-light); color: var(--text); }
-    .btn-preset { background: var(--bg); color: var(--accent); border: 1px solid var(--card-light); padding: 8px 4px; font-size: 0.78rem; }
+    .btn-preset { background: var(--bg); color: var(--accent); border: 1px solid var(--card-light); padding: 8px; font-size: 0.8rem; }
     .btn-gold { background: rgba(245, 158, 11, 0.18); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.35); width: 100%; margin-top: 10px; }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); width: 100%; margin-top: 10px; }
     .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .calendar-header button { padding: 6px 12px; background: var(--card-light); color: var(--text); font-size: 0.85rem; }
     .weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
@@ -63,16 +61,16 @@
     .flat { color: var(--muted); }
     .hist-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--card-light); font-size: 0.85rem; }
     .hist-row:last-child { border-bottom: none; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--accent); color: #052e16; font-weight: 700; padding: 12px 18px; border-radius: 12px; font-size: 0.9rem; box-shadow: 0 6px 20px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.3s; max-width: 90%; text-align: center; }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
 
   <header>
     <h1>💰 OneSave Tracker</h1>
-    <span class="badge">7% APR • Auto-Friday</span>
+    <span class="badge">7% APR • Friday Payout</span>
   </header>
-
-  <div id="autoToast" class="toast"></div>
 
   <div class="tabs">
     <button type="button" class="tab-btn active" id="btn-savings" onclick="switchTab('savings')">💰 Savings</button>
@@ -80,72 +78,66 @@
   </div>
 
   <div id="tab-savings">
-    <div class="card">
-      <div class="balance-label">Total Tracked Savings</div>
-      <div class="balance-php" id="totalPhp">₱0.00</div>
-      <div class="balance-usd" id="totalUsd">$0.00 USD (₱64.52/$1)</div>
+  <div class="card">
+    <div class="balance-label">Total Tracked Savings</div>
+    <div class="balance-php" id="totalPhp">₱0.00</div>
+    <div class="balance-usd" id="totalUsd">$0.00 USD (₱64.52/$1)</div>
 
-      <div class="stats-grid">
-        <div class="stat-box">
-          <span>Next Friday Interest</span>
-          <strong id="fridayEst">₱0.00 ($0.00)</strong>
-        </div>
-        <div class="stat-box">
-          <span>Auto Interest Earned</span>
-          <strong id="interestEarned">₱0.00</strong>
-        </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span>Next Friday Interest</span>
+        <strong id="fridayEst">₱0.00 ($0.00)</strong>
       </div>
-
-      <div class="btn-row">
-        <button type="button" class="btn-primary" onclick="quickCheckToday()">✓ Check Off Today</button>
-        <button type="button" class="btn-secondary" onclick="logHundredToday()">+ Log ₱100 Today</button>
+      <div class="stat-box">
+        <span>Interest Earned</span>
+        <strong id="interestEarned">₱0.00</strong>
       </div>
     </div>
 
-    <div class="card">
-      <div class="calendar-header">
-        <button type="button" onclick="changeMonth(-1)">◀</button>
-        <strong id="monthLabel">Month Year</strong>
-        <button type="button" onclick="changeMonth(1)">▶</button>
+    <div class="btn-row">
+      <button type="button" class="btn-primary" onclick="quickCheckToday()">✓ Check Off Today</button>
+      <button type="button" class="btn-secondary" onclick="copyQuickLink()">🔗 Copy Quick-Log Link</button>
+    </div>
+    <p class="hint">Friday interest is added automatically. The quick-log link checks off today with your daily amount when opened.</p>
+  </div>
+
+  <div class="card">
+    <div class="calendar-header">
+      <button type="button" onclick="changeMonth(-1)">◀</button>
+      <strong id="monthLabel">Month Year</strong>
+      <button type="button" onclick="changeMonth(1)">▶</button>
+    </div>
+    <div class="weekdays">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+    <p class="hint">Tap any date to check/uncheck your daily savings deposit. ★ marks Friday interest payout days.</p>
+  </div>
+
+  <div class="card">
+    <strong style="font-size: 0.95rem;">⚙️ Daily Amount & Alarm Reminder</strong>
+    <div class="preset-row">
+      <button type="button" class="btn-preset" onclick="setDailyPreset(20)">Balanced: ₱20/day</button>
+      <button type="button" class="btn-preset" onclick="setDailyPreset(45)">All-In: ₱45/day</button>
+    </div>
+    <div class="input-group" style="margin-top: 12px;">
+      <div style="flex:1;">
+        <label>Daily Save (₱)</label>
+        <input type="number" id="dailyAmount" value="20" onchange="saveSettings()" />
       </div>
-      <div class="weekdays">
-        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      <div style="flex:1;">
+        <label>Reminder Time</label>
+        <input type="time" id="reminderTime" value="18:00" onchange="saveSettings()" />
       </div>
-      <div class="days-grid" id="daysGrid"></div>
-      <p class="hint">Tap any date to check/uncheck your daily savings deposit. ★ marks Fridays (7% APR yield credits automatically when Fridays pass).</p>
     </div>
 
-    <div class="card">
-      <strong style="font-size: 0.95rem;">⚙️ Daily Default, Shortcuts & Alarm</strong>
-      <div class="preset-row">
-        <button type="button" class="btn-preset" onclick="setDailyPreset(20)">Default: ₱20</button>
-        <button type="button" class="btn-preset" onclick="setDailyPreset(45)">All-In: ₱45</button>
-        <button type="button" class="btn-preset" onclick="setDailyPreset(100)">Boost: ₱100</button>
-      </div>
-      <div class="input-group" style="margin-top: 12px;">
-        <div style="flex:1;">
-          <label>Daily Default (₱)</label>
-          <input type="number" id="dailyAmount" value="20" onchange="saveSettings()" />
-        </div>
-        <div style="flex:1;">
-          <label>Reminder Time</label>
-          <input type="time" id="reminderTime" value="18:00" onchange="saveSettings()" />
-        </div>
-      </div>
-
-      <div class="btn-row">
-        <button type="button" class="btn-secondary" onclick="copyShortcutUrl('quick')">⚡ Copy 1-Tap Link</button>
-        <button type="button" class="btn-secondary" onclick="copyShortcutUrl('macro')">🤖 Copy MacroDroid Link</button>
-      </div>
-
-      <div class="btn-row">
-        <button type="button" class="btn-secondary" onclick="requestNotifPermission()">🔔 Enable Notification</button>
-        <button type="button" class="btn-secondary" onclick="testAlarmSound()">🔊 Test Alarm Sound</button>
-      </div>
-      <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
-          <button type="button" class="btn-secondary" style="width:100%; margin-top:10px; color:#f87171;" onclick="resetTrackerData()">🗑️ Reset Balance & Yield</button>
-      <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
+    <div class="btn-row">
+      <button type="button" class="btn-secondary" onclick="requestNotifPermission()">🔔 Enable Notification</button>
+      <button type="button" class="btn-secondary" onclick="testAlarmSound()">🔊 Test Alarm Sound</button>
     </div>
+    <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
+    <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
+  </div>
   </div>
 
   <div id="tab-rate" hidden>
@@ -164,160 +156,385 @@
 
     <div class="card">
       <strong style="font-size: 0.95rem;">📈 Recent Rates</strong>
-<div class="card">
-  <strong style="font-size: 0.95rem;">📈 Recent Rates</strong>
-  <p>
-    ▲ red = dollar got stronger (your pesos are worth fewer dollars).
-    ▼ green = peso got stronger.
-    A new entry is saved each day you open the app.
-  </p>
-</div>
+      <div id="rateHistory" style="margin-top: 8px;"></div>
+      <p class="hint">▲ red = dollar got stronger (your pesos are worth fewer dollars). ▼ green = peso got stronger. A new entry is saved each day you open the app.</p>
+    </div>
+  </div>
 
-<script>
-const manifest = {
-  name: "OneSave Student Tracker",
-  short_name: "OneSave",
-  start_url: ".",
-  display: "standalone",
-  background_color: "#0f172a",
-  theme_color: "#0f172a",
-  icons: [{
-    src: "data:image/svg+xml,%F0%9F%92%B0",
-    sizes: "192x192",
-    type: "image/svg+xml"
-  }]
-};
+  <div class="toast" id="toast"></div>
 
-const manifestBlob = new Blob(
-  [JSON.stringify(manifest)],
-  { type: "application/json" }
-);
+  <script>
+    const manifest = {
+      name: "OneSave Student Tracker",
+      short_name: "OneSave",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#0f172a",
+      theme_color: "#0f172a",
+      icons: [{
+        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2310b981'/><text y='.9em' font-size='70' x='15'>💰</text></svg>",
+        sizes: "192x192",
+        type: "image/svg+xml"
+      }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    manifestLink.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(manifestLink);
 
-const manifestLink = document.createElement("link");
-manifestLink.rel = "manifest";
-manifestLink.href = URL.createObjectURL(manifestBlob);
-document.head.appendChild(manifestLink);
+    function loadFx() {
+      try {
+        const d = JSON.parse(localStorage.getItem('oneSaveFxData'));
+        if (d && d.rate) return d;
+      } catch (e) {}
+      return { rate: 64.52, updated: null, history: [] };
+    }
+    let fxData = loadFx();
+    let FX_RATE = fxData.rate;
 
-function formatDateKey(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function copyShortcutUrl(type) {
-  const baseUrl = window.location.origin + window.location.pathname;
-
-  const url = type === "quick"
-    ? `${baseUrl}?quick=1`
-    : `${baseUrl}?add=100`;
-
-  navigator.clipboard.writeText(url).then(() => {
-    showToast(
-      type === "quick"
-        ? "⚡ Copied 1-Tap Quick-Log URL! Bookmark or pin it to your home screen."
-        : "🤖 Copied MacroDroid URL (?add=100)! Paste it into MacroDroid's Open Website action."
-    );
-  });
-}
-
-function showToast(msg) {
-  const el = document.getElementById("autoToast");
-
-  if (!el) return;
-
-  el.textContent = msg;
-  el.style.display = "block";
-
-  setTimeout(() => {
-    el.style.display = "none";
-  }, 5000);
-}
-
-async function updateFxRate(manual = false) {
-  try {
-    const res = await fetch(
-      "https://open.er-api.com/v6/latest/USD"
-    );
-
-    const data = await res.json();
-
-    if (data.result !== "success" || !data.rates.PHP) {
-      throw new Error("Bad response");
+    async function updateFxRate(manual) {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const data = await res.json();
+        if (data.result !== 'success' || !data.rates.PHP) throw new Error('Bad response');
+        const rate = data.rates.PHP;
+        const day = formatDateKey(new Date());
+        const last = fxData.history[fxData.history.length - 1];
+        if (last && last.date === day) last.rate = rate;
+        else fxData.history.push({ date: day, rate });
+        fxData.history = fxData.history.slice(-30);
+        fxData.rate = rate;
+        fxData.updated = data.time_last_update_utc || new Date().toUTCString();
+        localStorage.setItem('oneSaveFxData', JSON.stringify(fxData));
+        FX_RATE = rate;
+        renderAll();
+      } catch (e) {
+        if (manual) alert("Couldn't reach the rate service. Showing your last saved rate.");
+      }
     }
 
-    const rate = data.rates.PHP;
+    function switchTab(name) {
+      ['savings', 'rate'].forEach(t => {
+        document.getElementById('tab-' + t).hidden = t !== name;
+        document.getElementById('btn-' + t).classList.toggle('active', t === name);
+      });
+    }
 
-    fxData.rate = rate;
-    fxData.updated =
-      data.time_last_update_utc ||
-      new Date().toUTCString();
+    function renderRate() {
+      const h = fxData.history;
+      const prev = h.length >= 2 ? h[h.length - 2] : null;
+      document.getElementById('rateMain').textContent = `₱${FX_RATE.toFixed(2)}`;
+      document.getElementById('usdToPhp').textContent = `₱${FX_RATE.toFixed(2)}`;
+      document.getElementById('phpToUsd').textContent = `$${(1 / FX_RATE).toFixed(4)}`;
 
-    localStorage.setItem(
-      "oneSaveFxData",
-      JSON.stringify(fxData)
-    );
+      const changeEl = document.getElementById('rateChange');
+      const impactEl = document.getElementById('savingsImpact');
+      if (!prev) {
+        changeEl.className = 'rate-change flat';
+        changeEl.textContent = 'No earlier rate saved yet. Open the app again tomorrow to see the change.';
+        impactEl.textContent = '';
+      } else {
+        const diff = FX_RATE - prev.rate;
+        const pct = (diff / prev.rate) * 100;
+        if (Math.abs(diff) < 0.005) {
+          changeEl.className = 'rate-change flat';
+          changeEl.textContent = `No change since ${prev.date}`;
+        } else if (diff > 0) {
+          changeEl.className = 'rate-change up';
+          changeEl.textContent = `▲ +₱${diff.toFixed(2)} (+${pct.toFixed(2)}%) since ${prev.date}. Dollar got stronger, peso weaker.`;
+        } else {
+          changeEl.className = 'rate-change down';
+          changeEl.textContent = `▼ −₱${Math.abs(diff).toFixed(2)} (${pct.toFixed(2)}%) since ${prev.date}. Peso got stronger, dollar weaker.`;
+        }
+        const { totalPhp } = getTotals();
+        impactEl.textContent = totalPhp > 0
+          ? `Your ₱${totalPhp.toFixed(2)} is worth $${(totalPhp / FX_RATE).toFixed(2)} now (was $${(totalPhp / prev.rate).toFixed(2)}).`
+          : '';
+      }
 
-    FX_RATE = rate;
+      document.getElementById('rateUpdated').textContent = fxData.updated
+        ? `Rate last updated: ${new Date(fxData.updated).toLocaleString()}`
+        : 'Using the default rate. Tap Refresh Rate to get the latest.';
 
+      const list = document.getElementById('rateHistory');
+      if (!h.length) {
+        list.innerHTML = '<p class="hint">No rates saved yet.</p>';
+        return;
+      }
+      list.innerHTML = h.map((entry, i) => {
+        const before = h[i - 1];
+        let mark = '<span class="flat">•</span>';
+        if (before && entry.rate - before.rate > 0.005) mark = '<span class="up">▲</span>';
+        else if (before && before.rate - entry.rate > 0.005) mark = '<span class="down">▼</span>';
+        return `<div class="hist-row"><span>${entry.date}</span><span>₱${entry.rate.toFixed(2)} ${mark}</span></div>`;
+      }).reverse().join('');
+    }
+    const APR = 0.07;
+    let state = JSON.parse(localStorage.getItem('oneSaveState')) || {
+      checkedDays: {},
+      interestPhp: 0,
+      dailyAmount: 20,
+      reminderTime: "18:00",
+      lastNotifiedDate: ""
+    };
+
+    let currentView = new Date();
+
+    function saveState() {
+      localStorage.setItem('oneSaveState', JSON.stringify(state));
+      renderAll();
+    }
+
+    function setDailyPreset(amount) {
+      state.dailyAmount = amount;
+      saveState();
+    }
+
+    function saveSettings() {
+      state.dailyAmount = parseFloat(document.getElementById('dailyAmount').value) || 20;
+      state.reminderTime = document.getElementById('reminderTime').value || "18:00";
+      saveState();
+    }
+
+    function formatDateKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function toggleDate(key) {
+      if (state.checkedDays[key]) {
+        delete state.checkedDays[key];
+      } else {
+        state.checkedDays[key] = state.dailyAmount;
+      }
+      saveState();
+    }
+
+    function quickCheckToday() {
+      const todayKey = formatDateKey(new Date());
+      if (!state.checkedDays[todayKey]) {
+        state.checkedDays[todayKey] = state.dailyAmount;
+        saveState();
+      } else {
+        alert("Today is already checked off!");
+      }
+    }
+
+    function getTotals() {
+      const depositsPhp = Object.values(state.checkedDays).reduce((sum, val) => sum + val, 0);
+      const totalPhp = depositsPhp + state.interestPhp;
+      const totalUsd = totalPhp / FX_RATE;
+      const weeklyInterestPhp = totalPhp * (APR / 52);
+      const weeklyInterestUsd = totalUsd * (APR / 52);
+      return { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    // 1) Automatic Friday interest: credits every Friday since the last one credited
+    function fridayOnOrBefore(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      d.setDate(d.getDate() - ((d.getDay() - 5 + 7) % 7));
+      return d;
+    }
+
+    function autoCreditInterest() {
+      const latestFriday = fridayOnOrBefore(new Date());
+      if (!state.lastInterestFriday) {
+        const prev = new Date(latestFriday);
+        prev.setDate(prev.getDate() - 7);
+        state.lastInterestFriday = formatDateKey(prev);
+      }
+      const [y, m, d] = state.lastInterestFriday.split('-').map(Number);
+      const friday = new Date(y, m - 1, d + 7);
+      let added = 0, weeks = 0;
+      while (friday <= latestFriday) {
+        const key = formatDateKey(friday);
+        const depositsSoFar = Object.entries(state.checkedDays)
+          .filter(([day]) => day <= key)
+          .reduce((sum, [, amt]) => sum + amt, 0);
+        const interest = (depositsSoFar + state.interestPhp) * (APR / 52);
+        state.interestPhp += interest;
+        added += interest;
+        weeks++;
+        state.lastInterestFriday = key;
+        friday.setDate(friday.getDate() + 7);
+      }
+      return { added, weeks };
+    }
+
+    // 2) Log from a link: ?add=100 checks off today with ₱100 (?add alone uses the daily amount)
+    function handleLinkLog() {
+      const params = new URLSearchParams(location.search);
+      if (!params.has('add')) return null;
+      const amount = parseFloat(params.get('add')) || state.dailyAmount;
+      history.replaceState(null, '', location.pathname); // so a refresh doesn't log again
+      const todayKey = formatDateKey(new Date());
+      if (state.checkedDays[todayKey]) return `Today was already logged (₱${state.checkedDays[todayKey]}).`;
+      state.checkedDays[todayKey] = amount;
+      return `✓ Logged ₱${amount} for today!`;
+    }
+
+    // 3) Quick-log link for a home-screen shortcut or MacroDroid
+    function copyQuickLink() {
+      const link = `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}?add=${state.dailyAmount}`;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).then(() => showToast('Quick-log link copied!'));
+      } else {
+        prompt('Copy this quick-log link:', link);
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('dailyAmount').value = state.dailyAmount;
+      document.getElementById('reminderTime').value = state.reminderTime;
+      const { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd } = getTotals();
+      document.getElementById('totalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE.toFixed(2)}/$1)`;
+      renderRate();
+      document.getElementById('fridayEst').textContent = `₱${weeklyInterestPhp.toFixed(2)} ($${weeklyInterestUsd.toFixed(2)})`;
+      document.getElementById('interestEarned').textContent = `₱${state.interestPhp.toFixed(2)}`;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const year = currentView.getFullYear();
+      const month = currentView.getMonth();
+      const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      document.getElementById('monthLabel').textContent = `${monthNames[month]} ${year}`;
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = "";
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayKey = formatDateKey(new Date());
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day empty';
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateObj = new Date(year, month, d);
+        const key = formatDateKey(dateObj);
+        const cell = document.createElement('div');
+        cell.className = 'day';
+        if (key === todayKey) cell.classList.add('today');
+        if (dateObj.getDay() === 5) cell.classList.add('friday');
+        if (state.checkedDays[key]) cell.classList.add('checked');
+        const amountLabel = state.checkedDays[key] ? `<small>₱${state.checkedDays[key]}</small>` : '';
+        cell.innerHTML = `<span>${d}</span>${amountLabel}`;
+        cell.onclick = () => toggleDate(key);
+        grid.appendChild(cell);
+      }
+    }
+
+    function changeMonth(delta) {
+      // Jump to the 1st first so e.g. Jan 31 + 1 month doesn't skip to March
+      currentView.setDate(1);
+      currentView.setMonth(currentView.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function requestNotifPermission() {
+      if (!("Notification" in window)) {
+        alert("This browser does not support notifications. Use the Calendar Alarm button below.");
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === "granted") {
+          new Notification("OneSave Reminders Active!", {
+            body: `We'll remind you at ${state.reminderTime} to save ₱${state.dailyAmount}.`
+          });
+        } else {
+          alert("Notification permission blocked. Enable it in browser Site Settings.");
+        }
+      });
+    }
+
+    function testAlarmSound() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.15 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.15);
+        osc.stop(ctx.currentTime + idx * 0.15 + 0.4);
+      });
+    }
+
+    function downloadCalendarAlarm() {
+      const [hh, mm] = state.reminderTime.split(':');
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${hh}${mm}00`;
+      const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const icsContent = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//OneSave Tracker//EN",
+        "BEGIN:VEVENT",
+        `UID:onesave-daily-${Date.now()}@onesave`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART:${dtStart}`,
+        "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        `SUMMARY:💰 Save ₱${state.dailyAmount} for One App`,
+        "DESCRIPTION:Set aside your daily allowance savings and check it off in OneSave Tracker!",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT0M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Daily Savings Reminder",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "OneSave_Daily_Reminder.ics";
+      a.click();
+    }
+
+    setInterval(() => {
+      const now = new Date();
+      const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const todayKey = formatDateKey(now);
+      if (currentHM === state.reminderTime && state.lastNotifiedDate !== todayKey) {
+        state.lastNotifiedDate = todayKey;
+        saveState();
+        testAlarmSound();
+        if ("Notification" in window && Notification.permission === "granted") {
+          const isFri = now.getDay() === 5;
+          new Notification(isFri ? "🎉 Friday Interest + Daily Save!" : "💰 Daily Allowance Savings Time!", {
+            body: isFri
+              ? `Check your One app Friday yield and log today's ₱${state.dailyAmount}!`
+              : `Time to set aside ₱${state.dailyAmount} from today's allowance.`
+          });
+        }
+      }
+    }, 30000);
+
+    const linkMsg = handleLinkLog();
+    const { added, weeks } = autoCreditInterest();
+    localStorage.setItem('oneSaveState', JSON.stringify(state));
     renderAll();
-  } catch (err) {
-    console.error(err);
-
-    if (manual) {
-      alert(
-        "Couldn't reach the rate service. Showing your last saved rate."
-      );
-    }
-  }
-}
-
-function renderRate() {
-  const h = fxData.history || [];
-  const prev = h.length >= 2 ? h[h.length - 2] : null;
-
-  document.getElementById("rateMain").textContent =
-    `₱${FX_RATE.toFixed(2)}`;
-
-  document.getElementById("usdToPhp").textContent =
-    `₱${FX_RATE.toFixed(2)}`;
-
-  document.getElementById("phpToUsd").textContent =
-    `$${(1 / FX_RATE).toFixed(4)}`;
-
-  const changeEl =
-    document.getElementById("rateChange");
-
-  const impactEl =
-    document.getElementById("savingsImpact");
-
-  if (!prev) {
-    changeEl.className = "rate-change flat";
-    changeEl.textContent =
-      "No earlier rate saved yet. Open the app again tomorrow to see the change.";
-    impactEl.textContent = "";
-    return;
-  }
-
-  const diff = FX_RATE - prev.rate;
-  const pct = (diff / prev.rate) * 100;
-
-  if (Math.abs(diff) < 0.005) {
-    changeEl.className = "rate-change flat";
-    changeEl.textContent =
-      `No change since ${prev.date}`;
-  } else if (diff > 0) {
-    changeEl.className = "rate-change up";
-    changeEl.textContent =
-      `▲ +₱${diff.toFixed(2)} (+${pct.toFixed(2)}%) since ${prev.date}. Dollar got stronger, peso weaker.`;
-  } else {
-    changeEl.className = "rate-change down";
-    changeEl.textContent =
-      `▼ −₱${Math.abs(diff).toFixed(2)} (${pct.toFixed(2)}%) since ${prev.date}. Peso got stronger, dollar weaker.`;
-  }
-
-  const { totalPhp } = getTotals();
-
-  impactEl.textContent =
-    totalPhp > 0
-      ? `Your ₱${totalPhp.toFixed(2)} is worth $${(totalPhp / FX_RATE).toFixed(2)} now (was $${(totalPhp / prev.rate).toFixed(2)}).`
-      : "";
-}
-</script>
+    updateFxRate();
+    if (linkMsg) showToast(linkMsg);
+    else if (added > 0) showToast(`🎉 Added ₱${added.toFixed(2)} interest for ${weeks} Friday${weeks > 1 ? 's' : ''}!`);
+  </script>
+</body>
+</html>
