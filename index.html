@@ -38,6 +38,9 @@
     .btn-preset { background: var(--bg); color: var(--accent); border: 1px solid var(--card-light); padding: 8px; font-size: 0.8rem; }
     .btn-gold { background: rgba(245, 158, 11, 0.18); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.35); width: 100%; margin-top: 10px; }
     .btn-danger { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
+    .day-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
+    .chip { padding: 10px 0; font-size: 0.75rem; background: var(--bg); color: var(--muted); border: 1px solid var(--card-light); border-radius: 10px; }
+    .chip.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
     .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .calendar-header button { padding: 6px 12px; background: var(--card-light); color: var(--text); font-size: 0.85rem; }
     .weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
@@ -132,12 +135,17 @@
       </div>
     </div>
 
+    <label style="margin-top: 12px;">Remind me on these days (tap to select)</label>
+    <div class="day-chips" id="dayChips"></div>
+    <button type="button" class="btn-secondary" id="remindersToggle" style="width:100%; margin-top:10px;" onclick="toggleReminders()">🔕 Pause App Reminders</button>
+
     <div class="btn-row">
       <button type="button" class="btn-secondary" onclick="requestNotifPermission()">🔔 Enable Notification</button>
       <button type="button" class="btn-secondary" onclick="testAlarmSound()">🔊 Test Alarm Sound</button>
     </div>
-    <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
-    <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
+    <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Alarm for Selected Days to Calendar (.ics)</button>
+    <button type="button" class="btn-danger" style="width:100%; margin-top:8px;" onclick="removeCalendarAlarm()">🗑 Remove Calendar Alarm (.ics)</button>
+    <p class="hint">Tip: Android pauses background web pages when locked. Use the calendar sync so your phone rings reliably on the days you picked. Syncing again replaces the previous alarm instead of adding a duplicate. If your calendar app ignores the remove file, delete the "Save ₱… for One App" event by hand in your calendar (choose "all events").</p>
   </div>
 
   <div class="card">
@@ -289,6 +297,42 @@
       lastNotifiedDate: ""
     };
 
+    // Defaults for reminder settings (also upgrades older saved data)
+    if (!Array.isArray(state.reminderDays)) state.reminderDays = [1, 2, 3, 4, 5];
+    if (typeof state.remindersOn !== 'boolean') state.remindersOn = true;
+
+    const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+    function renderDayChips() {
+      const wrap = document.getElementById('dayChips');
+      wrap.innerHTML = '';
+      DAY_NAMES.forEach((name, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (state.reminderDays.includes(i) ? ' active' : '');
+        b.textContent = name;
+        b.onclick = () => toggleReminderDay(i);
+        wrap.appendChild(b);
+      });
+      const t = document.getElementById('remindersToggle');
+      t.textContent = state.remindersOn ? '🔕 Pause App Reminders' : '🔔 Resume App Reminders';
+    }
+
+    function toggleReminderDay(i) {
+      const idx = state.reminderDays.indexOf(i);
+      if (idx >= 0) state.reminderDays.splice(idx, 1);
+      else state.reminderDays.push(i);
+      state.reminderDays.sort();
+      saveState();
+    }
+
+    function toggleReminders() {
+      state.remindersOn = !state.remindersOn;
+      saveState();
+      showToast(state.remindersOn ? 'App reminders resumed.' : 'App reminders paused.');
+    }
+
     let currentView = new Date();
 
     function saveState() {
@@ -352,6 +396,8 @@
         dailyAmount: 20,
         reminderTime: "18:00",
         lastNotifiedDate: "",
+        reminderDays: [1, 2, 3, 4, 5],
+        remindersOn: true,
         lastInterestFriday: formatDateKey(fridayOnOrBefore(new Date()))
       };
       saveState();
@@ -436,6 +482,7 @@
       document.getElementById('totalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE.toFixed(2)}/$1)`;
       renderRate();
+      renderDayChips();
       document.getElementById('fridayEst').textContent = `₱${weeklyInterestPhp.toFixed(2)} ($${weeklyInterestUsd.toFixed(2)})`;
       document.getElementById('interestEarned').textContent = `₱${state.interestPhp.toFixed(2)}`;
       renderCalendar();
@@ -514,23 +561,49 @@
       });
     }
 
+    // Fixed UID so syncing again replaces the old alarm and so it can be cancelled later
+    const ICS_UID = 'onesave-reminder@onesave';
+
+    function downloadIcs(content, filename) {
+      const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+    }
+
     function downloadCalendarAlarm() {
+      if (!state.reminderDays.length) {
+        showToast("Pick at least one day first.");
+        return;
+      }
       const [hh, mm] = state.reminderTime.split(':');
       const now = new Date();
       const pad = n => String(n).padStart(2, '0');
-      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${hh}${mm}00`;
+      // First alarm = the next selected day (today if it hasn't passed yet)
+      const first = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      for (let i = 0; i < 8; i++) {
+        const t = new Date(first);
+        t.setDate(first.getDate() + i);
+        t.setHours(Number(hh), Number(mm), 0, 0);
+        if (state.reminderDays.includes(t.getDay()) && t > now) { first.setTime(t.getTime()); break; }
+      }
+      const dtStart = `${first.getFullYear()}${pad(first.getMonth() + 1)}${pad(first.getDate())}T${hh}${mm}00`;
       const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const byDay = state.reminderDays.map(d => ICS_DAYS[d]).join(',');
       const icsContent = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         "PRODID:-//OneSave Tracker//EN",
         "BEGIN:VEVENT",
-        `UID:onesave-daily-${Date.now()}@onesave`,
+        `UID:${ICS_UID}`,
+        `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
         `DTSTAMP:${dtStamp}`,
         `DTSTART:${dtStart}`,
-        "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
         `SUMMARY:💰 Save ₱${state.dailyAmount} for One App`,
-        "DESCRIPTION:Set aside your daily allowance savings and check it off in OneSave Tracker!",
+        "DESCRIPTION:Set aside your savings and check it off in OneSave Tracker!",
         "BEGIN:VALARM",
         "TRIGGER:-PT0M",
         "ACTION:DISPLAY",
@@ -539,19 +612,41 @@
         "END:VEVENT",
         "END:VCALENDAR"
       ].join("\r\n");
-      const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "OneSave_Daily_Reminder.ics";
-      a.click();
+      downloadIcs(icsContent, "OneSave_Daily_Reminder.ics");
+    }
+
+    // Cancel file for the alarm made by "Sync" (same UID, METHOD:CANCEL)
+    function removeCalendarAlarm() {
+      if (!confirm("Download a file that cancels the OneSave calendar alarm? Open it with your calendar app to remove it.")) return;
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const [hh, mm] = state.reminderTime.split(':');
+      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${hh}${mm}00`;
+      const icsContent = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//OneSave Tracker//EN",
+        "METHOD:CANCEL",
+        "BEGIN:VEVENT",
+        `UID:${ICS_UID}`,
+        `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART:${dtStart}`,
+        "STATUS:CANCELLED",
+        "SUMMARY:OneSave reminder (cancelled)",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      downloadIcs(icsContent, "OneSave_Remove_Reminder.ics");
+      showToast("Open the downloaded file to remove the alarm.");
     }
 
     setInterval(() => {
       const now = new Date();
       const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const todayKey = formatDateKey(now);
-      if (currentHM === state.reminderTime && state.lastNotifiedDate !== todayKey) {
+      if (state.remindersOn && state.reminderDays.includes(now.getDay()) && currentHM === state.reminderTime && state.lastNotifiedDate !== todayKey) {
         state.lastNotifiedDate = todayKey;
         saveState();
         testAlarmSound();
