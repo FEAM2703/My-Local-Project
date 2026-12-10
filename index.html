@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>OneSave Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --accent: #10b981;
+      --gold: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 480px; margin: 0 auto; padding-bottom: 40px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge { background: rgba(16, 185, 129, 0.15); color: var(--accent); font-size: 0.75rem; padding: 4px 8px; border-radius: 999px; font-weight: 600; }
+    .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+    .balance-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .balance-php { font-size: 2.1rem; font-weight: 800; color: var(--text); margin: 4px 0; }
+    .balance-usd { font-size: 0.95rem; color: var(--accent); font-weight: 600; }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--card-light); }
+    .stat-box span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .stat-box strong { font-size: 1rem; color: var(--gold); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    button { border: none; border-radius: 12px; padding: 12px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: transform 0.1s; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #052e16; }
+    .btn-secondary { background: var(--card-light); color: var(--text); }
+    .btn-preset { background: var(--bg); color: var(--accent); border: 1px solid var(--card-light); padding: 8px; font-size: 0.8rem; }
+    .btn-gold { background: rgba(245, 158, 11, 0.18); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.35); width: 100%; margin-top: 10px; }
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .calendar-header button { padding: 6px 12px; background: var(--card-light); color: var(--text); font-size: 0.85rem; }
+    .weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .weekdays div { font-size: 0.72rem; color: var(--muted); font-weight: 600; padding-bottom: 4px; }
+    .day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: var(--bg); font-size: 0.85rem; cursor: pointer; position: relative; border: 1px solid transparent; }
+    .day small { font-size: 0.55rem; }
+    .day.empty { background: transparent; cursor: default; }
+    .day.today { border-color: var(--gold); }
+    .day.checked { background: var(--accent); color: #052e16; font-weight: 700; }
+    .day.friday::after { content: "★"; position: absolute; top: 2px; right: 4px; font-size: 0.55rem; color: var(--gold); }
+    .day.checked.friday::after { color: #052e16; }
+    .input-group { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+    input[type="number"], input[type="time"] { background: var(--bg); border: 1px solid var(--card-light); color: var(--text); padding: 10px; border-radius: 10px; font-size: 0.9rem; width: 100%; }
+    label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>💰 OneSave Tracker</h1>
+    <span class="badge">7% APR • Friday Payout</span>
+  </header>
+
+  <div class="card">
+    <div class="balance-label">Total Tracked Savings</div>
+    <div class="balance-php" id="totalPhp">₱0.00</div>
+    <div class="balance-usd" id="totalUsd">$0.00 USD (₱64.52/$1)</div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span>Next Friday Interest</span>
+        <strong id="fridayEst">₱0.00 ($0.00)</strong>
+      </div>
+      <div class="stat-box">
+        <span>Interest Earned</span>
+        <strong id="interestEarned">₱0.00</strong>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn-primary" onclick="quickCheckToday()">✓ Check Off Today</button>
+      <button type="button" class="btn-secondary" onclick="creditFridayInterest()">+ Log Friday Yield</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="calendar-header">
+      <button type="button" onclick="changeMonth(-1)">◀</button>
+      <strong id="monthLabel">Month Year</strong>
+      <button type="button" onclick="changeMonth(1)">▶</button>
+    </div>
+    <div class="weekdays">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+    <p class="hint">Tap any date to check/uncheck your daily savings deposit. ★ marks Friday interest payout days.</p>
+  </div>
+
+  <div class="card">
+    <strong style="font-size: 0.95rem;">⚙️ Daily Amount & Alarm Reminder</strong>
+    <div class="preset-row">
+      <button type="button" class="btn-preset" onclick="setDailyPreset(20)">Balanced: ₱20/day</button>
+      <button type="button" class="btn-preset" onclick="setDailyPreset(45)">All-In: ₱45/day</button>
+    </div>
+    <div class="input-group" style="margin-top: 12px;">
+      <div style="flex:1;">
+        <label>Daily Save (₱)</label>
+        <input type="number" id="dailyAmount" value="20" onchange="saveSettings()" />
+      </div>
+      <div style="flex:1;">
+        <label>Reminder Time</label>
+        <input type="time" id="reminderTime" value="18:00" onchange="saveSettings()" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn-secondary" onclick="requestNotifPermission()">🔔 Enable Notification</button>
+      <button type="button" class="btn-secondary" onclick="testAlarmSound()">🔊 Test Alarm Sound</button>
+    </div>
+    <button type="button" class="btn-gold" onclick="downloadCalendarAlarm()">📅 Sync Daily Alarm to Phone Calendar (.ics)</button>
+    <p class="hint">Tip: Android pauses background web pages when locked. Use <strong>Sync Daily Alarm to Phone Calendar</strong> so your phone's built-in alarm/calendar rings reliably every day!</p>
+  </div>
+
+  <script>
+    const manifest = {
+      name: "OneSave Student Tracker",
+      short_name: "OneSave",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#0f172a",
+      theme_color: "#0f172a",
+      icons: [{
+        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2310b981'/><text y='.9em' font-size='70' x='15'>💰</text></svg>",
+        sizes: "192x192",
+        type: "image/svg+xml"
+      }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    manifestLink.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(manifestLink);
+
+    const FX_RATE = 64.52;
+    const APR = 0.07;
+    let state = JSON.parse(localStorage.getItem('oneSaveState')) || {
+      checkedDays: {},
+      interestPhp: 0,
+      dailyAmount: 20,
+      reminderTime: "18:00",
+      lastNotifiedDate: ""
+    };
+
+    let currentView = new Date();
+
+    function saveState() {
+      localStorage.setItem('oneSaveState', JSON.stringify(state));
+      renderAll();
+    }
+
+    function setDailyPreset(amount) {
+      state.dailyAmount = amount;
+      saveState();
+    }
+
+    function saveSettings() {
+      state.dailyAmount = parseFloat(document.getElementById('dailyAmount').value) || 20;
+      state.reminderTime = document.getElementById('reminderTime').value || "18:00";
+      saveState();
+    }
+
+    function formatDateKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function toggleDate(key) {
+      if (state.checkedDays[key]) {
+        delete state.checkedDays[key];
+      } else {
+        state.checkedDays[key] = state.dailyAmount;
+      }
+      saveState();
+    }
+
+    function quickCheckToday() {
+      const todayKey = formatDateKey(new Date());
+      if (!state.checkedDays[todayKey]) {
+        state.checkedDays[todayKey] = state.dailyAmount;
+        saveState();
+      } else {
+        alert("Today is already checked off!");
+      }
+    }
+
+    function getTotals() {
+      const depositsPhp = Object.values(state.checkedDays).reduce((sum, val) => sum + val, 0);
+      const totalPhp = depositsPhp + state.interestPhp;
+      const totalUsd = totalPhp / FX_RATE;
+      const weeklyInterestPhp = totalPhp * (APR / 52);
+      const weeklyInterestUsd = totalUsd * (APR / 52);
+      return { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd };
+    }
+
+    function creditFridayInterest() {
+      const { weeklyInterestPhp } = getTotals();
+      if (weeklyInterestPhp <= 0) {
+        alert("Check off some savings days first to earn Friday interest!");
+        return;
+      }
+      state.interestPhp += weeklyInterestPhp;
+      saveState();
+      alert(`Added ₱${weeklyInterestPhp.toFixed(2)} Friday interest!`);
+    }
+
+    function renderAll() {
+      document.getElementById('dailyAmount').value = state.dailyAmount;
+      document.getElementById('reminderTime').value = state.reminderTime;
+      const { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd } = getTotals();
+      document.getElementById('totalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE}/$1)`;
+      document.getElementById('fridayEst').textContent = `₱${weeklyInterestPhp.toFixed(2)} ($${weeklyInterestUsd.toFixed(2)})`;
+      document.getElementById('interestEarned').textContent = `₱${state.interestPhp.toFixed(2)}`;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const year = currentView.getFullYear();
+      const month = currentView.getMonth();
+      const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      document.getElementById('monthLabel').textContent = `${monthNames[month]} ${year}`;
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = "";
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayKey = formatDateKey(new Date());
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day empty';
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateObj = new Date(year, month, d);
+        const key = formatDateKey(dateObj);
+        const cell = document.createElement('div');
+        cell.className = 'day';
+        if (key === todayKey) cell.classList.add('today');
+        if (dateObj.getDay() === 5) cell.classList.add('friday');
+        if (state.checkedDays[key]) cell.classList.add('checked');
+        const amountLabel = state.checkedDays[key] ? `<small>₱${state.checkedDays[key]}</small>` : '';
+        cell.innerHTML = `<span>${d}</span>${amountLabel}`;
+        cell.onclick = () => toggleDate(key);
+        grid.appendChild(cell);
+      }
+    }
+
+    function changeMonth(delta) {
+      // Jump to the 1st first so e.g. Jan 31 + 1 month doesn't skip to March
+      currentView.setDate(1);
+      currentView.setMonth(currentView.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function requestNotifPermission() {
+      if (!("Notification" in window)) {
+        alert("This browser does not support notifications. Use the Calendar Alarm button below.");
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === "granted") {
+          new Notification("OneSave Reminders Active!", {
+            body: `We'll remind you at ${state.reminderTime} to save ₱${state.dailyAmount}.`
+          });
+        } else {
+          alert("Notification permission blocked. Enable it in browser Site Settings.");
+        }
+      });
+    }
+
+    function testAlarmSound() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.15 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.15);
+        osc.stop(ctx.currentTime + idx * 0.15 + 0.4);
+      });
+    }
+
+    function downloadCalendarAlarm() {
+      const [hh, mm] = state.reminderTime.split(':');
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${hh}${mm}00`;
+      const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const icsContent = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//OneSave Tracker//EN",
+        "BEGIN:VEVENT",
+        `UID:onesave-daily-${Date.now()}@onesave`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART:${dtStart}`,
+        "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        `SUMMARY:💰 Save ₱${state.dailyAmount} for One App`,
+        "DESCRIPTION:Set aside your daily allowance savings and check it off in OneSave Tracker!",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT0M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Daily Savings Reminder",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "OneSave_Daily_Reminder.ics";
+      a.click();
+    }
+
+    setInterval(() => {
+      const now = new Date();
+      const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const todayKey = formatDateKey(now);
+      if (currentHM === state.reminderTime && state.lastNotifiedDate !== todayKey) {
+        state.lastNotifiedDate = todayKey;
+        saveState();
+        testAlarmSound();
+        if ("Notification" in window && Notification.permission === "granted") {
+          const isFri = now.getDay() === 5;
+          new Notification(isFri ? "🎉 Friday Interest + Daily Save!" : "💰 Daily Allowance Savings Time!", {
+            body: isFri
+              ? `Check your One app Friday yield and log today's ₱${state.dailyAmount}!`
+              : `Time to set aside ₱${state.dailyAmount} from today's allowance.`
+          });
+        }
+      }
+    }, 30000);
+
+    renderAll();
+  </script>
+</body>
+</html>
