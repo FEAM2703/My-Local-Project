@@ -8,15 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>OneSave Tracker</title>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-light: #334155;
-      --accent: #10b981;
-      --gold: #f59e0b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
+    :root { --bg: #0f172a; --card: #1e293b; --card-light: #334155; --accent: #10b981; --gold: #f59e0b; --text: #f8fafc; --muted: #94a3b8; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 16px; max-width: 480px; margin: 0 auto; padding-bottom: 40px; }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -29,8 +21,8 @@
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--card-light); }
     .stat-box span { display: block; font-size: 0.75rem; color: var(--muted); }
     .stat-box strong { font-size: 1rem; color: var(--gold); }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn-row, .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .preset-row { margin-top: 8px; }
     button { border: none; border-radius: 12px; padding: 12px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: transform 0.1s; }
     button:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #052e16; }
@@ -53,18 +45,24 @@
     .day.friday::after { content: "★"; position: absolute; top: 2px; right: 4px; font-size: 0.55rem; color: var(--gold); }
     .day.checked.friday::after { color: #052e16; }
     .input-group { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
-    input[type="number"], input[type="time"] { background: var(--bg); border: 1px solid var(--card-light); color: var(--text); padding: 10px; border-radius: 10px; font-size: 0.9rem; width: 100%; }
+    input { background: var(--bg); border: 1px solid var(--card-light); color: var(--text); padding: 10px; border-radius: 10px; font-size: 0.9rem; width: 100%; }
     label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
     .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; margin-bottom: 14px; }
-    .tab-btn { background: transparent; color: var(--muted); padding: 10px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; margin-bottom: 14px; }
+    .tab-btn { background: transparent; color: var(--muted); padding: 10px 4px; font-size: 0.8rem; }
     .tab-btn.active { background: var(--card-light); color: var(--text); }
     .rate-change { font-size: 0.9rem; font-weight: 600; margin-top: 4px; line-height: 1.4; }
     .up { color: #f87171; }
     .down { color: var(--accent); }
     .flat { color: var(--muted); }
-    .hist-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--card-light); font-size: 0.85rem; }
+    .hist-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--card-light); font-size: 0.85rem; }
     .hist-row:last-child { border-bottom: none; }
+    .calc-screen { background: var(--bg); border-radius: 12px; padding: 12px; text-align: right; margin: 10px 0; }
+    .calc-expr { font-size: 1.6rem; font-weight: 700; word-break: break-all; }
+    .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .keypad button { background: var(--card-light); color: var(--text); font-size: 1.15rem; }
+    .keypad button.op { color: var(--gold); }
+    .tx-del { background: transparent; color: var(--muted); padding: 0 0 0 10px; }
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--accent); color: #052e16; font-weight: 700; padding: 12px 18px; border-radius: 12px; font-size: 0.9rem; box-shadow: 0 6px 20px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.3s; max-width: 90%; text-align: center; }
     .toast.show { opacity: 1; }
   </style>
@@ -78,6 +76,7 @@
 
   <div class="tabs">
     <button type="button" class="tab-btn active" id="btn-savings" onclick="switchTab('savings')">💰 Savings</button>
+    <button type="button" class="tab-btn" id="btn-calc" onclick="switchTab('calc')">🧮 Calculator</button>
     <button type="button" class="tab-btn" id="btn-rate" onclick="switchTab('rate')">💱 Exchange Rate</button>
   </div>
 
@@ -86,18 +85,10 @@
     <div class="balance-label">Total Tracked Savings</div>
     <div class="balance-php" id="totalPhp">₱0.00</div>
     <div class="balance-usd" id="totalUsd">$0.00 USD (₱64.52/$1)</div>
-
     <div class="stats-grid">
-      <div class="stat-box">
-        <span>Next Friday Interest</span>
-        <strong id="fridayEst">₱0.00 ($0.00)</strong>
-      </div>
-      <div class="stat-box">
-        <span>Interest Earned</span>
-        <strong id="interestEarned">₱0.00</strong>
-      </div>
+      <div class="stat-box"><span>Next Friday Interest</span><strong id="fridayEst">₱0.00 ($0.00)</strong></div>
+      <div class="stat-box"><span>Interest Earned</span><strong id="interestEarned">₱0.00</strong></div>
     </div>
-
     <div class="btn-row">
       <button type="button" class="btn-primary" onclick="quickCheckToday()">✓ Check Off Today</button>
       <button type="button" class="btn-secondary" onclick="copyQuickLink()">🔗 Copy Quick-Log Link</button>
@@ -134,11 +125,9 @@
         <input type="time" id="reminderTime" value="18:00" onchange="saveSettings()" />
       </div>
     </div>
-
     <label style="margin-top: 12px;">Remind me on these days (tap to select)</label>
     <div class="day-chips" id="dayChips"></div>
     <button type="button" class="btn-secondary" id="remindersToggle" style="width:100%; margin-top:10px;" onclick="toggleReminders()">🔕 Pause App Reminders</button>
-
     <div class="btn-row">
       <button type="button" class="btn-secondary" onclick="requestNotifPermission()">🔔 Enable Notification</button>
       <button type="button" class="btn-secondary" onclick="testAlarmSound()">🔊 Test Alarm Sound</button>
@@ -154,8 +143,30 @@
       <button type="button" class="btn-secondary" onclick="undoToday()">↩ Undo Today's Log</button>
       <button type="button" class="btn-danger" onclick="resetApp()">🗑 Reset Everything</button>
     </div>
-    <p class="hint">Undo Today removes only today's check-off. Reset Everything clears all logged days, interest, and settings.</p>
+    <p class="hint">Undo Today removes only today's check-off. Reset Everything clears all logged days, deductions, interest, and settings.</p>
   </div>
+  </div>
+
+  <div id="tab-calc" hidden>
+    <div class="card">
+      <div class="balance-label">Current Savings</div>
+      <div class="balance-php" id="calcBalance">₱0.00</div>
+      <div class="calc-screen">
+        <div class="calc-expr" id="calcExpr">0</div>
+        <div class="hint" id="calcPreview"></div>
+      </div>
+      <div class="keypad" id="keypad"></div>
+      <input type="text" id="txNote" maxlength="40" placeholder="Note (e.g. transfer, food)" />
+      <div class="btn-row">
+        <button type="button" class="btn-danger" onclick="applyTx(-1)">➖ Deduct</button>
+        <button type="button" class="btn-primary" onclick="applyTx(1)">➕ Add</button>
+      </div>
+      <p class="hint">Type an amount (you can compute first, like 150+35), then tap Deduct or Add.</p>
+    </div>
+    <div class="card">
+      <strong style="font-size: 0.95rem;">🧾 Deductions & Extra Adds</strong>
+      <div id="txList" style="margin-top: 8px;"></div>
+    </div>
   </div>
 
   <div id="tab-rate" hidden>
@@ -171,7 +182,6 @@
       <button type="button" class="btn-secondary" style="width:100%; margin-top:12px;" onclick="updateFxRate(true)">↻ Refresh Rate</button>
       <p class="hint" id="rateUpdated"></p>
     </div>
-
     <div class="card">
       <strong style="font-size: 0.95rem;">📈 Recent Rates</strong>
       <div id="rateHistory" style="margin-top: 8px;"></div>
@@ -233,7 +243,7 @@
     }
 
     function switchTab(name) {
-      ['savings', 'rate'].forEach(t => {
+      ['savings', 'calc', 'rate'].forEach(t => {
         document.getElementById('tab-' + t).hidden = t !== name;
         document.getElementById('btn-' + t).classList.toggle('active', t === name);
       });
@@ -288,6 +298,7 @@
         return `<div class="hist-row"><span>${entry.date}</span><span>₱${entry.rate.toFixed(2)} ${mark}</span></div>`;
       }).reverse().join('');
     }
+
     const APR = 0.07;
     let state = JSON.parse(localStorage.getItem('oneSaveState')) || {
       checkedDays: {},
@@ -297,9 +308,10 @@
       lastNotifiedDate: ""
     };
 
-    // Defaults for reminder settings (also upgrades older saved data)
+    // Defaults (also upgrades older saved data)
     if (!Array.isArray(state.reminderDays)) state.reminderDays = [1, 2, 3, 4, 5];
     if (typeof state.remindersOn !== 'boolean') state.remindersOn = true;
+    if (!Array.isArray(state.transactions)) state.transactions = [];
 
     const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -356,318 +368,9 @@
     }
 
     function toggleDate(key) {
-      if (state.checkedDays[key]) {
-        delete state.checkedDays[key];
-      } else {
-        state.checkedDays[key] = state.dailyAmount;
-      }
+      if (state.checkedDays[key]) delete state.checkedDays[key];
+      else state.checkedDays[key] = state.dailyAmount;
       saveState();
     }
 
-    function quickCheckToday() {
-      const todayKey = formatDateKey(new Date());
-      if (!state.checkedDays[todayKey]) {
-        state.checkedDays[todayKey] = state.dailyAmount;
-        saveState();
-      } else {
-        alert("Today is already checked off!");
-      }
-    }
-
-    // Remove only today's log (for accidental check-offs)
-    function undoToday() {
-      const todayKey = formatDateKey(new Date());
-      if (!state.checkedDays[todayKey]) {
-        showToast("Nothing logged today to undo.");
-        return;
-      }
-      if (!confirm(`Remove today's ₱${state.checkedDays[todayKey]} log?`)) return;
-      delete state.checkedDays[todayKey];
-      saveState();
-      showToast("Today's log removed.");
-    }
-
-    // Wipe all savings data and settings (exchange rate history is kept)
-    function resetApp() {
-      if (!confirm("Reset everything? This deletes all logged days, interest earned, and settings. This cannot be undone.")) return;
-      state = {
-        checkedDays: {},
-        interestPhp: 0,
-        dailyAmount: 20,
-        reminderTime: "18:00",
-        lastNotifiedDate: "",
-        reminderDays: [1, 2, 3, 4, 5],
-        remindersOn: true,
-        lastInterestFriday: formatDateKey(fridayOnOrBefore(new Date()))
-      };
-      saveState();
-      showToast("App has been reset.");
-    }
-
-    function getTotals() {
-      const depositsPhp = Object.values(state.checkedDays).reduce((sum, val) => sum + val, 0);
-      const totalPhp = depositsPhp + state.interestPhp;
-      const totalUsd = totalPhp / FX_RATE;
-      const weeklyInterestPhp = totalPhp * (APR / 52);
-      const weeklyInterestUsd = totalUsd * (APR / 52);
-      return { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd };
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.add('show');
-      clearTimeout(showToast.timer);
-      showToast.timer = setTimeout(() => t.classList.remove('show'), 3500);
-    }
-
-    // 1) Automatic Friday interest: credits every Friday since the last one credited
-    function fridayOnOrBefore(date) {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      d.setDate(d.getDate() - ((d.getDay() - 5 + 7) % 7));
-      return d;
-    }
-
-    function autoCreditInterest() {
-      const latestFriday = fridayOnOrBefore(new Date());
-      if (!state.lastInterestFriday) {
-        const prev = new Date(latestFriday);
-        prev.setDate(prev.getDate() - 7);
-        state.lastInterestFriday = formatDateKey(prev);
-      }
-      const [y, m, d] = state.lastInterestFriday.split('-').map(Number);
-      const friday = new Date(y, m - 1, d + 7);
-      let added = 0, weeks = 0;
-      while (friday <= latestFriday) {
-        const key = formatDateKey(friday);
-        const depositsSoFar = Object.entries(state.checkedDays)
-          .filter(([day]) => day <= key)
-          .reduce((sum, [, amt]) => sum + amt, 0);
-        const interest = (depositsSoFar + state.interestPhp) * (APR / 52);
-        state.interestPhp += interest;
-        added += interest;
-        weeks++;
-        state.lastInterestFriday = key;
-        friday.setDate(friday.getDate() + 7);
-      }
-      return { added, weeks };
-    }
-
-    // 2) Log from a link: ?add=100 checks off today with ₱100 (?add alone uses the daily amount)
-    function handleLinkLog() {
-      const params = new URLSearchParams(location.search);
-      if (!params.has('add')) return null;
-      const amount = parseFloat(params.get('add')) || state.dailyAmount;
-      history.replaceState(null, '', location.pathname); // so a refresh doesn't log again
-      const todayKey = formatDateKey(new Date());
-      if (state.checkedDays[todayKey]) return `Today was already logged (₱${state.checkedDays[todayKey]}).`;
-      state.checkedDays[todayKey] = amount;
-      return `✓ Logged ₱${amount} for today!`;
-    }
-
-    // 3) Quick-log link for a home-screen shortcut or MacroDroid
-    function copyQuickLink() {
-      const link = `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}?add=${state.dailyAmount}`;
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(link).then(() => showToast('Quick-log link copied!'));
-      } else {
-        prompt('Copy this quick-log link:', link);
-      }
-    }
-
-    function renderAll() {
-      document.getElementById('dailyAmount').value = state.dailyAmount;
-      document.getElementById('reminderTime').value = state.reminderTime;
-      const { totalPhp, totalUsd, weeklyInterestPhp, weeklyInterestUsd } = getTotals();
-      document.getElementById('totalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      document.getElementById('totalUsd').textContent = `$${totalUsd.toFixed(2)} USD (₱${FX_RATE.toFixed(2)}/$1)`;
-      renderRate();
-      renderDayChips();
-      document.getElementById('fridayEst').textContent = `₱${weeklyInterestPhp.toFixed(2)} ($${weeklyInterestUsd.toFixed(2)})`;
-      document.getElementById('interestEarned').textContent = `₱${state.interestPhp.toFixed(2)}`;
-      renderCalendar();
-    }
-
-    function renderCalendar() {
-      const year = currentView.getFullYear();
-      const month = currentView.getMonth();
-      const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-      document.getElementById('monthLabel').textContent = `${monthNames[month]} ${year}`;
-      const grid = document.getElementById('daysGrid');
-      grid.innerHTML = "";
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const todayKey = formatDateKey(new Date());
-
-      for (let i = 0; i < firstDay; i++) {
-        const empty = document.createElement('div');
-        empty.className = 'day empty';
-        grid.appendChild(empty);
-      }
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dateObj = new Date(year, month, d);
-        const key = formatDateKey(dateObj);
-        const cell = document.createElement('div');
-        cell.className = 'day';
-        if (key === todayKey) cell.classList.add('today');
-        if (dateObj.getDay() === 5) cell.classList.add('friday');
-        if (state.checkedDays[key]) cell.classList.add('checked');
-        const amountLabel = state.checkedDays[key] ? `<small>₱${state.checkedDays[key]}</small>` : '';
-        cell.innerHTML = `<span>${d}</span>${amountLabel}`;
-        cell.onclick = () => toggleDate(key);
-        grid.appendChild(cell);
-      }
-    }
-
-    function changeMonth(delta) {
-      // Jump to the 1st first so e.g. Jan 31 + 1 month doesn't skip to March
-      currentView.setDate(1);
-      currentView.setMonth(currentView.getMonth() + delta);
-      renderCalendar();
-    }
-
-    function requestNotifPermission() {
-      if (!("Notification" in window)) {
-        alert("This browser does not support notifications. Use the Calendar Alarm button below.");
-        return;
-      }
-      Notification.requestPermission().then(perm => {
-        if (perm === "granted") {
-          new Notification("OneSave Reminders Active!", {
-            body: `We'll remind you at ${state.reminderTime} to save ₱${state.dailyAmount}.`
-          });
-        } else {
-          alert("Notification permission blocked. Enable it in browser Site Settings.");
-        }
-      });
-    }
-
-    function testAlarmSound() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      const notes = [523.25, 659.25, 783.99];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.15 + 0.4);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + idx * 0.15);
-        osc.stop(ctx.currentTime + idx * 0.15 + 0.4);
-      });
-    }
-
-    // Fixed UID so syncing again replaces the old alarm and so it can be cancelled later
-    const ICS_UID = 'onesave-reminder@onesave';
-
-    function downloadIcs(content, filename) {
-      const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-    }
-
-    function downloadCalendarAlarm() {
-      if (!state.reminderDays.length) {
-        showToast("Pick at least one day first.");
-        return;
-      }
-      const [hh, mm] = state.reminderTime.split(':');
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      // First alarm = the next selected day (today if it hasn't passed yet)
-      const first = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      for (let i = 0; i < 8; i++) {
-        const t = new Date(first);
-        t.setDate(first.getDate() + i);
-        t.setHours(Number(hh), Number(mm), 0, 0);
-        if (state.reminderDays.includes(t.getDay()) && t > now) { first.setTime(t.getTime()); break; }
-      }
-      const dtStart = `${first.getFullYear()}${pad(first.getMonth() + 1)}${pad(first.getDate())}T${hh}${mm}00`;
-      const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const byDay = state.reminderDays.map(d => ICS_DAYS[d]).join(',');
-      const icsContent = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//OneSave Tracker//EN",
-        "BEGIN:VEVENT",
-        `UID:${ICS_UID}`,
-        `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
-        `DTSTAMP:${dtStamp}`,
-        `DTSTART:${dtStart}`,
-        `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
-        `SUMMARY:💰 Save ₱${state.dailyAmount} for One App`,
-        "DESCRIPTION:Set aside your savings and check it off in OneSave Tracker!",
-        "BEGIN:VALARM",
-        "TRIGGER:-PT0M",
-        "ACTION:DISPLAY",
-        "DESCRIPTION:Daily Savings Reminder",
-        "END:VALARM",
-        "END:VEVENT",
-        "END:VCALENDAR"
-      ].join("\r\n");
-      downloadIcs(icsContent, "OneSave_Daily_Reminder.ics");
-    }
-
-    // Cancel file for the alarm made by "Sync" (same UID, METHOD:CANCEL)
-    function removeCalendarAlarm() {
-      if (!confirm("Download a file that cancels the OneSave calendar alarm? Open it with your calendar app to remove it.")) return;
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const [hh, mm] = state.reminderTime.split(':');
-      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${hh}${mm}00`;
-      const icsContent = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//OneSave Tracker//EN",
-        "METHOD:CANCEL",
-        "BEGIN:VEVENT",
-        `UID:${ICS_UID}`,
-        `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
-        `DTSTAMP:${dtStamp}`,
-        `DTSTART:${dtStart}`,
-        "STATUS:CANCELLED",
-        "SUMMARY:OneSave reminder (cancelled)",
-        "END:VEVENT",
-        "END:VCALENDAR"
-      ].join("\r\n");
-      downloadIcs(icsContent, "OneSave_Remove_Reminder.ics");
-      showToast("Open the downloaded file to remove the alarm.");
-    }
-
-    setInterval(() => {
-      const now = new Date();
-      const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const todayKey = formatDateKey(now);
-      if (state.remindersOn && state.reminderDays.includes(now.getDay()) && currentHM === state.reminderTime && state.lastNotifiedDate !== todayKey) {
-        state.lastNotifiedDate = todayKey;
-        saveState();
-        testAlarmSound();
-        if ("Notification" in window && Notification.permission === "granted") {
-          const isFri = now.getDay() === 5;
-          new Notification(isFri ? "🎉 Friday Interest + Daily Save!" : "💰 Daily Allowance Savings Time!", {
-            body: isFri
-              ? `Check your One app Friday yield and log today's ₱${state.dailyAmount}!`
-              : `Time to set aside ₱${state.dailyAmount} from today's allowance.`
-          });
-        }
-      }
-    }, 30000);
-
-    const linkMsg = handleLinkLog();
-    const { added, weeks } = autoCreditInterest();
-    localStorage.setItem('oneSaveState', JSON.stringify(state));
-    renderAll();
-    updateFxRate();
-    if (linkMsg) showToast(linkMsg);
-    else if (added > 0) showToast(`🎉 Added ₱${added.toFixed(2)} interest for ${weeks} Friday${weeks > 1 ? 's' : ''}!`);
-  </script>
-</body>
-</html>
+    
